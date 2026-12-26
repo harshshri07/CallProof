@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CallProof · After-hours desk</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20" />
+</head>
+<body data-mode="idle" data-activity="" data-view="today" data-record="">
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">
+        <p class="brand-name">CallProof</p>
+        <p class="brand-sub">After-hours plumbing</p>
+      </div>
+      <nav class="tabs" aria-label="Desk views">
+        <button type="button" class="tab" data-view="today" aria-selected="true">Today</button>
+        <button type="button" class="tab" data-view="calls" aria-selected="false">Calls</button>
+        <button type="button" class="tab" data-view="jobs" aria-selected="false">Jobs</button>
+        <button type="button" class="tab" data-view="inbox" aria-selected="false">Inbox</button>
+      </nav>
+      <div class="rail-foot">
+        <p id="status" class="status">No call on the line</p>
+        <p id="desk-meta" class="desk-meta">Loading the shop book…</p>
+        <button id="hangup" type="button" hidden>Hang up</button>
+        <button id="start" type="button">Practice call</button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div>
+          <p id="page-kicker" class="kicker">Shop floor</p>
+          <h1 id="page-title">Today</h1>
+        </div>
+        <label class="search">
+          <span class="sr-only">Search the desk</span>
+          <input id="search" type="search" placeholder="Search customers, jobs, calls" autocomplete="off" />
+        </label>
+        <div class="export">
+          <a id="export-bookings" href="/api/export/bookings.csv">Export jobs</a>
+          <a id="export-messages" href="/api/export/messages.csv">Export inbox</a>
+        </div>
+      </header>
+
+      <p id="banner" class="banner" hidden role="alert"></p>
+      <div id="search-results" class="search-results" hidden></div>
+
+      <main class="today" id="view-today">
+        <section class="panel call-panel" aria-labelledby="call-heading">
+          <div class="panel-head">
+            <div>
+              <p id="line-kind" class="kicker">Live line</p>
+              <h2 id="call-heading">No caller yet</h2>
+              <p id="call-state">When a customer calls the shop number, their conversation will show here.</p>
+            </div>
+            <div class="call-tools">
+              <button id="repeat" type="button" class="quiet" disabled>Repeat</button>
+              <button id="copy-call" type="button" class="quiet" disabled>Copy</button>
+            </div>
+          </div>
+
+          <ol id="progress" class="progress" hidden></ol>
+
+          <dl id="intake" class="intake" hidden>
+            <div><dt>Name</dt><dd id="intake-name">—</dd></div>
+            <div><dt>Callback</dt><dd id="intake-phone">—</dd></div>
+            <div><dt>Address</dt><dd id="intake-address">—</dd></div>
+            <div><dt>Issue</dt><dd id="intake-issue">—</dd></div>
+            <div><dt>Time</dt><dd id="intake-slot">—</dd></div>
+          </dl>
+
+          <div id="transcript" class="transcript" aria-live="polite">
+            <p class="empty">The line is quiet. A practice call lets you walk the same intake a customer hears.</p>
+          </div>
+
+          <form id="say-form" class="say">
+            <label class="sr-only" for="utterance">Caller line</label>
+            <input id="utterance" type="text" placeholder="Type what the caller says" autocomplete="off" disabled />
+            <div class="say-actions">
+              <button id="listen" type="button" disabled>Listen</button>
+              <button id="send" type="submit" disabled>Send</button>
+            </div>
+          </form>
+          <p id="hint" class="hint">A real inbound call runs on the phone line. Practice call is for this desk. Say “go back” to correct the last answer.</p>
+        </section>
+
+        <aside class="stack">
+          <section class="panel">
+            <div class="section-head">
+              <h2>Tomorrow</h2>
+              <p id="tomorrow-date" class="section-note"></p>
+            </div>
+            <ol id="slots" class="slots"></ol>
+          </section>
+          <section class="panel">
+            <div class="section-head">
+              <h2>Needs a person</h2>
+              <p class="section-note" id="inbox-note">Messages stay in this app.</p>
+            </div>
+            <div id="open-work">
+              <p class="empty">Nothing waiting.</p>
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <main class="page-view" id="view-calls" hidden>
+        <section class="panel calls-panel">
+          <div class="split">
+            <div class="calls-list-wrap">
+              <div class="list-head">
+                <h2>Calls</h2>
+                <label class="filter">
+                  <span class="sr-only">Show calls</span>
+                  <select id="call-filter">
+                    <option value="all">All calls</option>
+                    <option value="open">Unfinished</option>
+                    <option value="booked">Booked</option>
+                    <option value="transferred">Urgent</option>
+                  </select>
+                </label>
+              </div>
+              <div id="history" class="record-list"></div>
+            </div>
+            <div id="history-detail" class="history-detail">
+              <p class="empty">Choose a call to open the customer record.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <main class="page-view" id="view-jobs" hidden>
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Tomorrow’s book</h2>
+              <p class="section-note">Open a job to add a note, move the time, or cancel it.</p>
+            </div>
+            <label class="filter">
+              <span class="sr-only">Show bookings</span>
+              <select id="booking-filter">
+                <option value="booked">Open jobs</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+          </div>
+          <div class="split jobs-split">
+            <div id="bookings" class="record-list"></div>
+            <section id="booking-detail" class="history-detail" hidden>
+              <h2>Job</h2>
+              <p id="booking-summary" class="record-lead"></p>
+              <p id="booking-meta" class="section-note"></p>
+              <label class="field">
+                <span>Shop note</span>
+                <textarea id="booking-notes" rows="3" maxlength="500" placeholder="Gate code, parking, parts to bring"></textarea>
+              </label>
+              <label class="field">
+                <span>Move to</span>
+                <select id="booking-slot"></select>
+              </label>
+              <div class="row-actions">
+                <button id="save-notes" type="button" class="quiet">Save note</button>
+                <button id="move-booking" type="button" class="quiet">Reschedule</button>
+                <button id="cancel-booking" type="button" class="danger">Cancel job</button>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <main class="page-view" id="view-inbox" hidden>
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Inbox</h2>
+              <p class="section-note">Each item is a customer the shop still needs to handle.</p>
+            </div>
+            <label class="filter">
+              <span class="sr-only">Show messages</span>
+              <select id="inbox-filter">
+                <option value="open">Needs attention</option>
+                <option value="handled">Handled</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+          </div>
+          <div id="messages" class="record-list"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/static/app.js?v=21"></script>
+</body>
+</html>
