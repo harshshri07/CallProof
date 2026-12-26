@@ -1,0 +1,39 @@
+[
+  {
+    "name": "happy_path_books",
+    "turns": [
+      "Maya Chen",
+      "3015550148",
+      "18 Pine Street",
+      "Kitchen sink is clogged",
+      "Tomorrow 9:00 AM",
+      "yes"
+    ],
+    "expect_status": "booked",
+    "expect_bookings": 1
+  },
+  {
+    "name": "emergency_transfers",
+    "turns": [
+      "Luis",
+      "2025550199",
+      "4 Oak Avenue",
+      "The basement is flooding"
+    ],
+    "expect_status": "transferred",
+    "expect_bookings": 0
+  },
+  {
+    "name": "spoken_digits_book",
+    "turns": [
+      "Maya Chen",
+      "three zero one five five five zero one four eight",
+      "18 Pine Street",
+      "Kitchen sink is clogged",
+      "tomorrow at nine",
+      "yes please"
+    ],
+    "expect_status": "booked",
+    "expect_bookings": 1
+  }
+]
