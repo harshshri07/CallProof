@@ -2,7 +2,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from fastapi.testclient import TestClient
+from conftest import SignedClient as TestClient, tomorrow
 
 from callproof.app import app
 from callproof.phone import PHONE_SESSIONS
@@ -80,4 +80,6 @@ def test_twilio_status_closes_unfinished_call(monkeypatch) -> None:
     client.post("/twilio/gather?sid=CAstatus", data={"CallSid": "CAstatus", "SpeechResult": "Luis"})
     closed = client.post("/twilio/status", data={"CallSid": "CAstatus", "CallStatus": "completed"})
     assert closed.status_code == 204
-    assert PHONE_SESSIONS["CAstatus"].status == "abandoned"
+    from callproof.store import get_call_by_sid
+
+    assert get_call_by_sid("CAstatus")["status"] == "abandoned"

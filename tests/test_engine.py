@@ -2,6 +2,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from conftest import tomorrow
 from callproof.engine import CallSession
 from callproof.store import list_bookings, list_messages
 
@@ -54,7 +55,7 @@ def test_slot_change_before_confirm() -> None:
     session.hear("Tomorrow 2:00 PM")
     result = session.hear("yes")
     assert result["status"] == "booked"
-    assert result["intake"]["slot"] == "Tomorrow 2:00 PM"
+    assert result["intake"]["slot"] == tomorrow("2:00 PM")
 
 
 def test_taken_slot_is_rejected() -> None:
@@ -72,7 +73,7 @@ def test_taken_slot_is_rejected() -> None:
     done = second.hear("yes")
     assert done["status"] == "booked"
     assert len(list_bookings()) == 2
-    assert booked["intake"]["slot"] == "Tomorrow 11:00 AM"
+    assert booked["intake"]["slot"] == tomorrow("11:00 AM")
 
 
 def test_restore_keeps_step() -> None:
@@ -108,6 +109,6 @@ def test_spoken_phone_and_time() -> None:
     session.hear("18 Pine Street")
     session.hear("Kitchen sink is clogged")
     chosen = session.hear("tomorrow at nine")
-    assert chosen["intake"]["slot"] == "Tomorrow 9:00 AM"
+    assert chosen["intake"]["slot"] == tomorrow("9:00 AM")
     done = session.hear("yes please")
     assert done["status"] == "booked"

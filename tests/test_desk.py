@@ -2,7 +2,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from fastapi.testclient import TestClient
+from conftest import SignedClient as TestClient, tomorrow
 
 from callproof.app import SESSIONS, app
 from callproof.engine import CallSession
@@ -40,7 +40,7 @@ def test_cancel_frees_slot() -> None:
     cancelled = client.post(f"/api/bookings/{booking['id']}/cancel").json()
     assert cancelled["status"] == "cancelled"
     slots = client.get("/api/slots").json()
-    assert "Tomorrow 9:00 AM" in slots["open"]
+    assert tomorrow("9:00 AM") in slots["open"]
     second = book(client, "Tomorrow 9:00 AM")
     assert second["status"] == "booked"
     assert len([row for row in list_bookings() if row["status"] == "booked"]) == 1
@@ -51,12 +51,12 @@ def test_reschedule_and_notes() -> None:
     book(client, "Tomorrow 9:00 AM")
     booking = client.get("/api/bookings").json()[0]
     moved = client.post(f"/api/bookings/{booking['id']}/reschedule", json={"slot": "Tomorrow 2:00 PM"}).json()
-    assert moved["slot"] == "Tomorrow 2:00 PM"
+    assert moved["slot"] == tomorrow("2:00 PM")
     noted = client.post(f"/api/bookings/{booking['id']}/notes", json={"notes": "Side gate"}).json()
     assert noted["notes"] == "Side gate"
     slots = client.get("/api/slots").json()
-    assert "Tomorrow 9:00 AM" in slots["open"]
-    assert "Tomorrow 2:00 PM" not in slots["open"]
+    assert tomorrow("9:00 AM") in slots["open"]
+    assert tomorrow("2:00 PM") not in slots["open"]
 
 
 def test_handle_search_and_export() -> None:
