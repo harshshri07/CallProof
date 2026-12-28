@@ -1,10 +1,10 @@
 # CallProof
 
-Local after-hours plumbing desk. A caller can speak or type, the agent collects the job, books an open slot, and writes a shop message.
+After-hours plumbing desk. A caller can speak or type, the agent collects the job, books an open appointment, and writes a shop message.
 
-The desk runs on this machine. Cartesia speaks when `CARTESIA_API_KEY` is set, and the browser voice is the fallback. Deepgram hears the browser mic when `DEEPGRAM_API_KEY` is set, and browser speech recognition is the fallback. Twilio webhooks are in the app. A real inbound call still needs a public HTTPS URL in `PUBLIC_BASE_URL`.
+Cartesia speaks when `CARTESIA_API_KEY` is set, and the browser or Twilio voice is the fallback. Deepgram hears the browser mic when `DEEPGRAM_API_KEY` is set, and browser speech recognition is the fallback. Twilio handles inbound phone calls.
 
-English only. ElevenLabs is not used.
+English only.
 
 ## Run (PowerShell)
 
@@ -19,45 +19,86 @@ python -m callproof.eval
 python -m callproof
 ```
 
-Open [http://127.0.0.1:43129](http://127.0.0.1:43129).
+Open [http://127.0.0.1:43129](http://127.0.0.1:43129) and sign in.
 
-Put keys in `.env`. Do not commit that file. Leave `PUBLIC_BASE_URL` empty until you have a tunnel.
-
-The desk follows a customer from the live line to tomorrow's job and the shop inbox. Today shows the current caller, the book, and work that still needs a person. Calls opens a full customer record. After Practice call, the desk speaks, waits, then listens for the reply. If speech is unavailable, type each caller line. Say "go back" to correct the last answer. Hang up ends a call early.
-
-On the shop side you can open a booking, save a note, move it to another open time, or cancel it so the slot is free again. Inbox items can be marked handled. Search looks through calls, bookings, and messages. Bookings and the inbox can be exported as CSV.
-
-Try:
-
-1. Practice call
-2. Maya Chen
-3. 3015550148
-4. 18 Pine Street
-5. Kitchen sink is clogged
-6. An open time from the Tomorrow list, such as Tomorrow 9:00 AM
-7. yes
-
-If that time is already booked, the desk will ask for another open time. Say "basement is flooding" at the problem step to test an emergency transfer.
-
-You can exercise the Twilio routes locally without a public URL:
+On first start, CallProof generates a dashboard password. To read it:
 
 ```powershell
-curl.exe -s -X POST "http://127.0.0.1:43129/twilio/voice" -H "Content-Type: application/x-www-form-urlencoded" --data "CallSid=CAlocal1"
+Get-Content .\data\admin-password.txt
 ```
 
-## What is in this slice
+You can set your own password with `CALLPROOF_ADMIN_PASSWORD` in `.env`. It must be at least 12 characters. Copy `.env.example` to `.env` for a new installation. Do not commit `.env`.
 
-- Browser call with typed fallback
-- Cartesia speech out, with browser fallback
-- Deepgram speech in, with browser fallback
-- Deterministic intake, booking, and emergency transfer
-- Double-book protection
-- Hang up, go back, and call history
-- Cancel, reschedule, and shop notes on a booking
-- Inbox handling, search, and CSV export
-- Call traces with per-turn latency
-- Local shop inbox
-- Golden-path eval
-- Twilio `/twilio/voice` and `/twilio/gather` webhooks for local testing
+## Appointments
 
-Spanish and a live Twilio number wait until `PUBLIC_BASE_URL` points at this desk.
+The desk offers 9:00 AM, 11:00 AM, 2:00 PM, and 4:00 PM for each of the next seven days, starting tomorrow. Appointments are stored with calendar dates. Existing appointments are converted automatically on the first start, after a database backup.
+
+- `CALLPROOF_TIMEZONE`: shop time zone, such as `America/Los_Angeles`. Defaults to the server's local time.
+- `CALLPROOF_BOOKING_DAYS`: number of days ahead, from 1 to 30.
+- `CALLPROOF_CLOSED_DAYS`: comma-separated weekdays, such as `sunday`.
+
+Today shows the current caller, appointments, and work that needs a person. Calls opens a full customer record. Jobs lets you add notes, reschedule, or cancel appointments. Inbox holds bookings, emergencies, and callbacks.
+
+Try a practice call:
+
+1. Maya Chen
+2. 3015550148
+3. 18 Pine Street
+4. Kitchen sink is clogged
+5. Tomorrow 9:00 AM
+6. yes
+
+Callers can say "repeat", "go back", "another day", "change my address", "call me back", or "goodbye". Phone callers can use their caller ID as the callback number and enter numbers on the keypad.
+
+## Phone line
+
+Set `PUBLIC_BASE_URL` to the public HTTPS address of the desk. Configure Twilio's incoming voice webhook as `POST https://your-host/twilio/voice`. Optionally set the call status callback to `https://your-host/twilio/status`.
+
+CallProof rejects Twilio webhooks that do not have a valid signature. Unsigned local webhook requests are accepted only when neither `TWILIO_AUTH_TOKEN` nor `PUBLIC_BASE_URL` is set.
+
+Phone calls and generated audio are stored on disk, so an active call can continue after a restart. Every 15 seconds, the server checks active phone calls with Twilio and closes calls that have ended. Three consecutive silences end a call and leave a callback message.
+
+## Emergencies and notifications
+
+An emergency reported at any point is saved to the inbox. Twilio trial accounts cannot transfer calls, so CallProof asks the shop to call the customer back. With a full Twilio account, it transfers the caller to `ONCALL_PHONE_NUMBER`. Set `CALLPROOF_TRANSFERS` to `auto`, `enabled`, or `disabled` to control this behavior.
+
+Optional notifications are sent for emergencies, callbacks, and unfinished calls from the phone line. Practice calls do not send notifications.
+
+- **Push:** Install the ntfy app, subscribe to a long random topic, and set `NTFY_TOPIC` to that topic. The notification contains no customer details.
+- **Email:** Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL`.
+- **Text message:** Set `CALLPROOF_SMS_ALERTS=true` to send a Twilio message to `ONCALL_PHONE_NUMBER`. Twilio may charge for these messages.
+
+Failed notifications are retried up to four times. The inbox shows the delivery status.
+
+## Backups and logs
+
+CallProof backs up the database once a day and keeps the latest 14 automatic backups in `data\backups`. Logs are in `data\logs\callproof.log`.
+
+Create a manual backup:
+
+```powershell
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m callproof.maintenance backup
+```
+
+To restore a backup, stop CallProof and copy the backup over `data\callproof.db`.
+
+## Docker
+
+Set `CALLPROOF_TIMEZONE` in `.env`, then run:
+
+```powershell
+docker compose up -d --build
+```
+
+The container stores its database in a separate Docker volume. Read its generated password with:
+
+```powershell
+docker compose exec callproof cat /app/data/admin-password.txt
+```
+
+Put the container behind an HTTPS reverse proxy or tunnel before connecting Twilio. Run a single server process because call updates are coordinated within one process.
+
+## Local use
+
+The default setup runs on this computer. If the computer sleeps or the tunnel stops, incoming calls cannot reach the desk. Continuous phone service requires a host that stays online.
