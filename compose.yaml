@@ -1,0 +1,17 @@
+services:
+  callproof:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CALLPROOF_DATA_DIR: /app/data
+      CALLPROOF_HOST: 0.0.0.0
+      PORT: 43129
+    ports:
+      - "127.0.0.1:43129:43129"
+    volumes:
+      - callproof-data:/app/data
+
+volumes:
+  callproof-data:
