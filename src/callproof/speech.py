@@ -6,9 +6,13 @@ from pathlib import Path
 import httpx
 
 from callproof.config import env
-from callproof.store import DATA
+from callproof.store import DATA, db_path
 
 AUDIO = DATA / "audio"
+
+
+def cache_folder() -> Path:
+    return db_path().parent / "audio"
 CARTESIA_VOICE = "6c6e47ac-862e-45ed-9c18-4b5882baa605"
 CARTESIA_VERSION = "2024-11-13"
 
@@ -30,8 +34,9 @@ def synthesize(text: str) -> bytes:
         raise RuntimeError("Cartesia is not configured.")
     spoken = speakable(text)
     digest = hashlib.sha256(spoken.encode("utf-8")).hexdigest()[:20]
-    AUDIO.mkdir(parents=True, exist_ok=True)
-    cached = AUDIO / f"{digest}.wav"
+    folder = cache_folder()
+    folder.mkdir(parents=True, exist_ok=True)
+    cached = folder / f"{digest}.wav"
     if cached.exists():
         return cached.read_bytes()
     response = httpx.post(
@@ -83,4 +88,4 @@ def transcribe(audio: bytes, content_type: str = "audio/wav") -> str:
 
 
 def audio_path(name: str) -> Path:
-    return AUDIO / name
+    return cache_folder() / name
